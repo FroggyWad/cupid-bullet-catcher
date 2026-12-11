@@ -1,12 +1,10 @@
 # Bullet Catcher
 
-I'm making a game where you have one bullet. But that bullet bounces around and to use it again you have to pick it up(touch it). Currently I have WASD controls and a basic shooting system with 1 bullet.
+A top-down shooter, but you have to reuse the same bullet!
 
-Next things to add are -
-bullet bouncing
-picking up
-dashing
-basic enemy
+Controls -
+WASD to move
+RMB to shoot
 
 **[Play it on Cupid](https://cupid.hackclub.com/play/wcefhn745y)**
 
