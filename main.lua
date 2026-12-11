@@ -1,7 +1,8 @@
+local cupid = require("cupid")
 local WIDTH, HEIGHT = 800, 600
-local player = { x = 384, y = 284, w = 32, h = 32, speed = 150 }
+local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false}
 local gun = { x = 0, y = 0, w = 32, h = 32, angle = 0, has_ammo = true}
-local player_bullet = { x = 0, y = 0, w = 11, h = 11, speed = 300, angle = 0, active = false}
+local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 200, dx = 0, dy = 0, active = false,}
 
 local walls = {
   { x = 0, y = 0, w = WIDTH, h = 40 },
@@ -10,6 +11,7 @@ local walls = {
   { x = WIDTH - 40, y = 0, w = 40, h = HEIGHT },
 }
 local images = {}
+local time = 0
 
 --scale image
 local function drawSprite(image, box)
@@ -21,12 +23,22 @@ local function drawSprite(image, box)
     love.graphics.draw(image, box.x + box.w / 2, box.y + box.h / 2, box.angle or 0, scaleX, scaleY, originX, originY)
 end
 
+local function drawAnimated(sprite, box)
+  local frame = 1
+  if love.keyboard.isDown("w", "a", "s", "d") then
+    frame = math.floor(time * sprite.fps) % sprite.frames + 1
+  end
+  local scaleX = box.w / sprite.width
+  local scaleY = box.h / sprite.height
+  love.graphics.draw(sprite.image, sprite.quads[frame], box.x, box.y, 0, scaleX, scaleY)
+end
 
 function love.load()
   love.graphics.setDefaultFilter("nearest", "nearest")
 
-  images.player = love.graphics.newImage("sprites/player.png")
+  images.player = cupid.sprite("sprites/player.png")
   images.player_gun = love.graphics.newImage("sprites/gun.png")
+  images.player_bullet = love.graphics.newImage("sprites/player_bullet.png")
 end
 
 function love.draw()
@@ -40,12 +52,14 @@ function love.draw()
 
   --player art
   love.graphics.setColor(1, 1, 1)
-  drawSprite(images.player, player)
+  drawAnimated(images.player, player)
   drawSprite(images.player_gun, gun)
+
+
 
   if player_bullet.active == true then -- thats cool :) more unique than {} or :
     love.graphics.setColor(1, 1, 1)
-    love.graphics.rectangle("fill", player_bullet.x, player_bullet.y, player_bullet.w, player_bullet.h)
+    drawSprite(images.player_bullet, player_bullet)
   end
 end
 
@@ -61,15 +75,19 @@ end
 
 function love.mousepressed(x, y, button, istouch, presses)
   if button == 1 and gun.has_ammo then -- only LMB
-    gun.has_ammo = false
     player_bullet.active = true
+    gun.has_ammo = false
     player_bullet.y = (gun.y + gun.h / 2) - player_bullet.w / 2
     player_bullet.x = (gun.x + gun.w / 2) - player_bullet.h / 2
-    player_bullet.angle = gun.angle
+
+    player_bullet.dx = math.cos(gun.angle) * player_bullet.speed
+    player_bullet.dy = math.sin(gun.angle) * player_bullet.speed
+
   end
 end
 
 function love.update(dt)
+  time = time + dt
   local dx, dy = 0, 0
   --player input
   if love.keyboard.isDown("a") then dx = -player.speed * dt end
@@ -89,6 +107,12 @@ function love.update(dt)
   local playerCenterX = player.x + player.w / 2
   local playerCenterY = player.y + player.h / 2
 
+  if dx ~= 0 or dy ~= 0 then
+    player.moving = true
+  else
+    player.moving = false
+  end
+
   local mx, my = love.mouse.getPosition()
   gun.angle = math.atan2(my - playerCenterY, mx - playerCenterX)
 
@@ -97,13 +121,21 @@ function love.update(dt)
   --player_bullet.angle = gun.angle | could be usefull for later
 
   if player_bullet.active == true then
-    player_bullet.x = player_bullet.x + math.cos(player_bullet.angle) * player_bullet.speed * dt
-    player_bullet.y = player_bullet.y + math.sin(player_bullet.angle) * player_bullet.speed * dt
-
+    player_bullet.x = player_bullet.x + player_bullet.dx * dt * 2
     if hitsWall(player_bullet) then
-      player_bullet.active = false
-      print("hit wall")
+      player_bullet.x = player_bullet.x - player_bullet.dx * dt * 2
+      player_bullet.dx = -player_bullet.dx
     end
+      player_bullet.y = player_bullet.y + player_bullet.dy * dt * 2
+    if hitsWall(player_bullet) then
+      player_bullet.y = player_bullet.y - player_bullet.dy * dt * 2
+      player_bullet.dy = -player_bullet.dy
+    end
+    if math.abs(player.x - player_bullet.x) < 20 and math.abs(player.y - player_bullet.y) < 20 then
+      player_bullet.active = false
+      gun.has_ammo = true
+    end
+
   end
 
 end
