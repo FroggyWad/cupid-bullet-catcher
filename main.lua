@@ -3,6 +3,7 @@ local WIDTH, HEIGHT = 800, 600
 local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false, dashing = false, dashSpeed = 500, dashTimer = 0, dashCooldown = 0, dashDy = 0, dashDy = 0}
 local gun = { x = 0, y = 0, w = 32, h = 32, angle = 0, has_ammo = true}
 local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 250, dx = 0, dy = 0, active = false,}
+local cover = {x= 0, y = 0, w = 800, h = 600}
 
 local walls = {
   { x = 0, y = 0, w = WIDTH, h = 40 },
@@ -47,6 +48,7 @@ function love.load()
   images.player = cupid.sprite("sprites/player.png")
   images.player_gun = love.graphics.newImage("sprites/gun.png")
   images.player_bullet = love.graphics.newImage("sprites/player_bullet.png")
+  images.cover = love.graphics.newImage("sprites/thumbnail.png")
 
   --sounds
   sounds.shoot = love.audio.newSource("sfx/shoot.wav", "static")
@@ -73,6 +75,7 @@ function love.draw()
   love.graphics.setColor(1, 1, 1)
   drawAnimated(images.player, player)
   drawSprite(images.player_gun, gun)
+  drawSprite(images.cover, cover)
 
 
 

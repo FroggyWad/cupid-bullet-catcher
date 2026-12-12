@@ -1,5 +1,7 @@
 # Bullet Catcher
 
+[![Bullet Catcher](https://cupid.hackclub.com/api/games/wcefhn745y/thumbnail.png?v=d906281a1a2f)](https://cupid.hackclub.com/play/wcefhn745y)
+
 A top-down shooter, but you have to reuse the same bullet!
 
 Controls -
