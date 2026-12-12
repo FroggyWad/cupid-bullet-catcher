@@ -1,8 +1,8 @@
 local cupid = require("cupid")
 local WIDTH, HEIGHT = 800, 600
-local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false}
+local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false, dashing = false, dashSpeed = 500, dashTimer = 0, dashCooldown = 0, dashDy = 0, dashDy = 0}
 local gun = { x = 0, y = 0, w = 32, h = 32, angle = 0, has_ammo = true}
-local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 200, dx = 0, dy = 0, active = false,}
+local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 250, dx = 0, dy = 0, active = false,}
 
 local walls = {
   { x = 0, y = 0, w = WIDTH, h = 40 },
@@ -11,6 +11,8 @@ local walls = {
   { x = WIDTH - 40, y = 0, w = 40, h = HEIGHT },
 }
 local images = {}
+local sounds = {}
+local muscic
 local time = 0
 
 --scale image
@@ -33,12 +35,29 @@ local function drawAnimated(sprite, box)
   love.graphics.draw(sprite.image, sprite.quads[frame], box.x, box.y, 0, scaleX, scaleY)
 end
 
+local function play(sound)
+  sound:stop()
+  sound:play()
+end
+
 function love.load()
   love.graphics.setDefaultFilter("nearest", "nearest")
 
+  -- images
   images.player = cupid.sprite("sprites/player.png")
   images.player_gun = love.graphics.newImage("sprites/gun.png")
   images.player_bullet = love.graphics.newImage("sprites/player_bullet.png")
+
+  --sounds
+  sounds.shoot = love.audio.newSource("sfx/shoot.wav", "static")
+  sounds.bounce = love.audio.newSource("sfx/bounce.wav", "static")
+  sounds.dash = love.audio.newSource("sfx/dash.wav", "static")
+
+  --muscic
+  music = love.audio.newSource("music/game_music.wav", "stream")
+  music:setLooping(true)
+  music:setVolume(3)
+  music:play()
 end
 
 function love.draw()
@@ -73,8 +92,25 @@ local function hitsWall(box)
   return false
 end
 
+function love.keypressed(key)
+  if key == "space" and not player.dashing and player.dashCooldown <=0 then
+    play(sounds.dash)
+    player.dashing = true
+    player.dashTimer = 0.15
+    player.dashCooldown = 0.5
+    player.dashDx = math.cos(gun.angle) * player.dashSpeed
+    player.dashDy = math.sin(gun.angle) * player.dashSpeed
+    print(player.dashDx)
+    print(player.dashDy)
+    print("space")
+  end
+
+end
+
+-- shooting
 function love.mousepressed(x, y, button, istouch, presses)
   if button == 1 and gun.has_ammo then -- only LMB
+    play(sounds.shoot)
     player_bullet.active = true
     gun.has_ammo = false
     player_bullet.y = (gun.y + gun.h / 2) - player_bullet.w / 2
@@ -87,13 +123,30 @@ function love.mousepressed(x, y, button, istouch, presses)
 end
 
 function love.update(dt)
+
+  if player.dashCooldown > 0 then
+    player.dashCooldown = player.dashCooldown - dt
+  end
+
   time = time + dt
   local dx, dy = 0, 0
+
+  if player.dashing == true then
+    dx = player.dashDx * dt
+    dy = player.dashDy * dt
+    player.dashTimer = player.dashTimer - dt
+
+    if player.dashTimer <= 0 then
+      player.dashing = false
+    end
+  else
+
   --player input
   if love.keyboard.isDown("a") then dx = -player.speed * dt end
   if love.keyboard.isDown("d") then dx = player.speed * dt end
   if love.keyboard.isDown("w") then dy = -player.speed * dt end
   if love.keyboard.isDown("s") then dy = player.speed * dt end
+  end
 
   player.x = player.x + dx
   if hitsWall(player) then
@@ -118,16 +171,17 @@ function love.update(dt)
 
   gun.x = (playerCenterX + math.cos(gun.angle) * 25) - gun.w /2 -- https://love2d.org/forums/viewtopic.php?t=81063 this saved so much work, could reuse later.
   gun.y = (playerCenterY + math.sin(gun.angle) * 25) - gun.h /2
-  --player_bullet.angle = gun.angle | could be usefull for later
 
   if player_bullet.active == true then
     player_bullet.x = player_bullet.x + player_bullet.dx * dt * 2
     if hitsWall(player_bullet) then
+      play(sounds.bounce)
       player_bullet.x = player_bullet.x - player_bullet.dx * dt * 2
       player_bullet.dx = -player_bullet.dx
     end
       player_bullet.y = player_bullet.y + player_bullet.dy * dt * 2
     if hitsWall(player_bullet) then
+      play(sounds.bounce)
       player_bullet.y = player_bullet.y - player_bullet.dy * dt * 2
       player_bullet.dy = -player_bullet.dy
     end

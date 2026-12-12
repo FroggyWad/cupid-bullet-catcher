@@ -4,7 +4,7 @@ A top-down shooter, but you have to reuse the same bullet!
 
 Controls -
 WASD to move
-RMB to shoot
+LMB to shoot
 
 **[Play it on Cupid](https://cupid.hackclub.com/play/wcefhn745y)**
 
