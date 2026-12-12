@@ -2,8 +2,10 @@ local cupid = require("cupid")
 local WIDTH, HEIGHT = 800, 600
 local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false, dashing = false, dashSpeed = 500, dashTimer = 0, dashCooldown = 0, dashDy = 0, dashDy = 0}
 local gun = { x = 0, y = 0, w = 32, h = 32, angle = 0, has_ammo = true}
-local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 250, dx = 0, dy = 0, active = false,}
-local cover = {x= 0, y = 0, w = 800, h = 600}
+local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 200, dx = 0, dy = 0, active = false,}
+--local cover = { x= 0, y = 0, w = 800, h = 600}
+local spawner = { x = 0, y = 0, w = 32, h = 32, timer = 0, active = false}
+local enemies = {}
 
 local walls = {
   { x = 0, y = 0, w = WIDTH, h = 40 },
@@ -13,7 +15,7 @@ local walls = {
 }
 local images = {}
 local sounds = {}
-local muscic
+local muscic = {}
 local time = 0
 
 --scale image
@@ -28,7 +30,7 @@ end
 
 local function drawAnimated(sprite, box)
   local frame = 1
-  if love.keyboard.isDown("w", "a", "s", "d") then
+  if box.moving then
     frame = math.floor(time * sprite.fps) % sprite.frames + 1
   end
   local scaleX = box.w / sprite.width
@@ -48,7 +50,9 @@ function love.load()
   images.player = cupid.sprite("sprites/player.png")
   images.player_gun = love.graphics.newImage("sprites/gun.png")
   images.player_bullet = love.graphics.newImage("sprites/player_bullet.png")
-  images.cover = love.graphics.newImage("sprites/thumbnail.png")
+  --images.cover = love.graphics.newImage("sprites/thumbnail.png")
+  images.spawner = love.graphics.newImage("sprites/spawner.png")
+  images.enemy = cupid.sprite("sprites/enemy.png")
 
   --sounds
   sounds.shoot = love.audio.newSource("sfx/shoot.wav", "static")
@@ -75,10 +79,17 @@ function love.draw()
   love.graphics.setColor(1, 1, 1)
   drawAnimated(images.player, player)
   drawSprite(images.player_gun, gun)
-  drawSprite(images.cover, cover)
+  --drawSprite(images.cover, cover)
 
+  if spawner.active == true then
+    if spawner.timer > 0.35 or (spawner.timer < 0.25 and spawner.timer > 0.1) then
+      drawSprite(images.spawner, spawner)
+    end
+end
 
-
+  for _, e in ipairs(enemies) do
+    drawAnimated(images.enemy, e)
+  end
   if player_bullet.active == true then -- thats cool :) more unique than {} or :
     love.graphics.setColor(1, 1, 1)
     drawSprite(images.player_bullet, player_bullet)
@@ -93,6 +104,7 @@ local function hitsWall(box)
     end
   end
   return false
+
 end
 
 function love.keypressed(key)
@@ -193,6 +205,43 @@ function love.update(dt)
       gun.has_ammo = true
     end
 
+    for i, e in ipairs(enemies) do
+      if math.abs(e.x - player_bullet.x) < 25 and math.abs(e.y - player_bullet.y) < 25 then
+        table.remove(enemies, i)
+        break
+      end
+    end
+
+  end
+
+  --spawner
+  if spawner.active == false then
+    spawner.x = math.random(60, 700)
+    spawner.y  = math.random(60, 500)
+    spawner.timer = 2
+    spawner.active = true
+  else
+    spawner.timer = spawner.timer - dt
+    if spawner.timer <= 0 then
+      table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 50, moving = true})
+      spawner.active = false
+    end
+  end
+
+  for _, e in ipairs(enemies) do
+    local angle = math.atan2(player.y - e.y, player.x - e.x)
+    e.x = e.x + math.cos(angle) * e.speed * dt
+    e.y = e.y + math.sin(angle) * e.speed * dt
+
+    --stop grouping
+    for _, other in ipairs(enemies) do
+      if e ~= other then
+        if math.abs(e.x - other.x) < 20 and math.abs(e.y - other.y) < 20 then
+          if e.x < other.x then e.x = e.x -1 else e.x = e.x + 1 end
+          if e.y < other.y then e.y = e.y - 1 else e.y = e.y + 1 end
+        end
+      end
+    end
   end
 
 end
