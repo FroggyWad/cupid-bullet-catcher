@@ -21,6 +21,7 @@ local time = 0
 local menu = true
 local gameOver = false
 local score = 0
+local shake = 0
 
 --scale image
 local function drawSprite(image, box)
@@ -84,6 +85,7 @@ function love.load()
   sounds.dash = love.audio.newSource("sfx/dash.wav", "static")
   sounds.hurt = love.audio.newSource("sfx/hurt.wav", "static")
   sounds.enemy_killed = love.audio.newSource("sfx/enemy_killed.wav", "static")
+  sounds.start_game = love.audio.newSource("sfx/start_game.wav", "static")
 
   --muscic
   music = love.audio.newSource("music/game_music.wav", "stream")
@@ -98,6 +100,11 @@ function love.draw()
     love.graphics.setColor(1, 1, 1)
     love.graphics.draw(images.menu, 0, 0, 0)
     return
+  end
+
+  --screen shake
+  if shake > 0 then
+    love.graphics.translate(math.random(-2, 2), math.random(-2, 2))
   end
 
   --makes the floor
@@ -204,6 +211,7 @@ function love.keypressed(key)
   --dashing
   if key == "space" and not player.dashing and player.dashCooldown <=0 and not menu == true then
     play(sounds.dash)
+    shake = 0.1
     player.dashing = true
     player.dashTimer = 0.15
     player.dashCooldown = 0.5
@@ -214,6 +222,7 @@ function love.keypressed(key)
     print("space")
 
   elseif menu == true and key == "space" then
+    play(sounds.start_game)
     menu = false
     return
   end
@@ -224,6 +233,7 @@ end
 function love.mousepressed(x, y, button, istouch, presses)
   if button == 1 and gun.has_ammo and not menu == true and not gameOver == true then -- only LMB
     play(sounds.shoot)
+    shake = 0.1
     player_bullet.active = true
     gun.has_ammo = false
     player_bullet.y = (gun.y + gun.h / 2) - player_bullet.w / 2
@@ -243,6 +253,11 @@ function love.update(dt)
 
   if player.hurtTimer > 0 then
       player.hurtTimer = player.hurtTimer - dt
+  end
+
+  --screen shake
+  if shake > 0 then
+    shake = shake - dt
   end
 
 
@@ -391,6 +406,7 @@ function love.update(dt)
     --enemy hits
     if math.abs(e.x - player.x) < 20 and math.abs(e.y - player.y) < 20 then
       if player.hurtTimer <= 0 and not player.dashing then
+        shake = 0.1
         player.hp = player.hp - 1
         player.hurtTimer = 1
         play(sounds.hurt)
@@ -398,6 +414,7 @@ function love.update(dt)
         --game over
         if player.hp <= 0 then
           gameOver = true
+          shake = 0
           print("game over")
         end
       end
@@ -416,10 +433,13 @@ function love.update(dt)
 
     if math.abs(b.x - player.x) < 20 and math.abs(b.y - player.y) < 20 then
       if player.hurtTimer <= 0 and not player.dashing then
+        shake = 0.1
         player.hp = player.hp - 1
         player.hurtTimer = 1
+        play(sounds.hurt)
         if player.hp <= 0 then
           gameOver = true
+          shake = 0
         end
       end
       table.remove(enemy_bullets, i)
