@@ -18,6 +18,7 @@ local images = {}
 local sounds = {}
 local muscic = {}
 local time = 0
+local menu = true
 local gameOver = false
 local score = 0
 
@@ -55,7 +56,7 @@ function love.load()
   smallFont = love.graphics.newFont(20)
   bigFont = love.graphics.newFont(100)
 
-  -- images
+  -- player stuff
   images.player = cupid.sprite("sprites/player.png")
   images.player_gun = love.graphics.newImage("sprites/gun.png")
 
@@ -74,6 +75,9 @@ function love.load()
 
   images.heart = love.graphics.newImage("sprites/heart.png")
 
+  --menu
+  images.menu = love.graphics.newImage("sprites/menu.png")
+
   --sounds
   sounds.shoot = love.audio.newSource("sfx/shoot.wav", "static")
   sounds.bounce = love.audio.newSource("sfx/bounce.wav", "static")
@@ -89,6 +93,13 @@ function love.load()
 end
 
 function love.draw()
+  --menu
+  if menu == true then
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.draw(images.menu, 0, 0, 0)
+    return
+  end
+
   --makes the floor
   love.graphics.clear(0.55, 0.5, 0.7)
 
@@ -158,6 +169,7 @@ function love.draw()
     love.graphics.printf("press R to retry", 0, HEIGHT / 2 + 25, WIDTH, "center")
 
   end
+
 end
 
 local function hitsWall(box)
@@ -190,7 +202,7 @@ function love.keypressed(key)
   end
 
   --dashing
-  if key == "space" and not player.dashing and player.dashCooldown <=0 then
+  if key == "space" and not player.dashing and player.dashCooldown <=0 and not menu == true then
     play(sounds.dash)
     player.dashing = true
     player.dashTimer = 0.15
@@ -200,13 +212,17 @@ function love.keypressed(key)
     print(player.dashDx)
     print(player.dashDy)
     print("space")
+
+  elseif menu == true and key == "space" then
+    menu = false
+    return
   end
 
 end
 
 -- shooting
 function love.mousepressed(x, y, button, istouch, presses)
-  if button == 1 and gun.has_ammo then -- only LMB
+  if button == 1 and gun.has_ammo and not menu == true and not gameOver == true then -- only LMB
     play(sounds.shoot)
     player_bullet.active = true
     gun.has_ammo = false
@@ -220,7 +236,8 @@ function love.mousepressed(x, y, button, istouch, presses)
 end
 
 function love.update(dt)
-  if gameOver == true then
+
+  if gameOver == true or menu == true then
     return
   end
 
