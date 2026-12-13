@@ -1,6 +1,6 @@
 local cupid = require("cupid")
 local WIDTH, HEIGHT = 800, 600
-local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false, dashing = false, dashSpeed = 500, dashTimer = 0, dashCooldown = 0, dashDy = 0, dashDy = 0}
+local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false, dashing = false, dashSpeed = 500, dashTimer = 0, dashCooldown = 0, dashDy = 0, dashDy = 0, hp = 3, hurtTimer = 0}
 local gun = { x = 0, y = 0, w = 32, h = 32, angle = 0, has_ammo = true}
 local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 200, dx = 0, dy = 0, active = false,}
 --local cover = { x= 0, y = 0, w = 800, h = 600}
@@ -17,6 +17,8 @@ local images = {}
 local sounds = {}
 local muscic = {}
 local time = 0
+local gameOver = false
+local score = 0
 
 --scale image
 local function drawSprite(image, box)
@@ -28,6 +30,7 @@ local function drawSprite(image, box)
     love.graphics.draw(image, box.x + box.w / 2, box.y + box.h / 2, box.angle or 0, scaleX, scaleY, originX, originY)
 end
 
+--animation
 local function drawAnimated(sprite, box)
   local frame = 1
   if box.moving then
@@ -46,13 +49,20 @@ end
 function love.load()
   love.graphics.setDefaultFilter("nearest", "nearest")
 
+  --text
+  smallFont = love.graphics.newFont(20)
+  bigFont = love.graphics.newFont(100)
+
   -- images
   images.player = cupid.sprite("sprites/player.png")
   images.player_gun = love.graphics.newImage("sprites/gun.png")
   images.player_bullet = love.graphics.newImage("sprites/player_bullet.png")
   --images.cover = love.graphics.newImage("sprites/thumbnail.png")
   images.spawner = love.graphics.newImage("sprites/spawner.png")
+  --enemy sprites
   images.enemy = cupid.sprite("sprites/enemy.png")
+
+  images.heart = love.graphics.newImage("sprites/heart.png")
 
   --sounds
   sounds.shoot = love.audio.newSource("sfx/shoot.wav", "static")
@@ -70,6 +80,14 @@ function love.draw()
   --makes the floor
   love.graphics.clear(0.55, 0.5, 0.7)
 
+  --spawner
+  if spawner.active == true then
+    if spawner.timer > 0.35 or (spawner.timer < 0.25 and spawner.timer > 0.1) then
+      drawSprite(images.spawner, spawner)
+    end
+  end
+
+  --walls
   love.graphics.setColor(0.25, 0.2, 0.35)
   for _, wall in ipairs(walls) do
     love.graphics.rectangle("fill", wall.x, wall.y, wall.w, wall.h)
@@ -81,18 +99,39 @@ function love.draw()
   drawSprite(images.player_gun, gun)
   --drawSprite(images.cover, cover)
 
-  if spawner.active == true then
-    if spawner.timer > 0.35 or (spawner.timer < 0.25 and spawner.timer > 0.1) then
-      drawSprite(images.spawner, spawner)
-    end
-end
-
+  --enemies
   for _, e in ipairs(enemies) do
     drawAnimated(images.enemy, e)
   end
   if player_bullet.active == true then -- thats cool :) more unique than {} or :
     love.graphics.setColor(1, 1, 1)
     drawSprite(images.player_bullet, player_bullet)
+  end
+
+  --hearts
+  love.graphics.setColor(1, 1, 1)
+  for i = 1, player.hp do
+    love.graphics.draw(images.heart, 10 + (i - 1) * 70, 10, 0, 1.5, 1.5)
+  end
+
+  --hurt flash
+  if player.hurtTimer > 0.8 then
+    love.graphics.setColor(1, 0, 0, 0.3)
+    love.graphics.rectangle("fill", 0, 0, 800, 600)
+  end
+
+  --score
+  love.graphics.setColor(1, 1, 1)
+  love.graphics.setFont(smallFont)
+  love.graphics.printf("Score: " .. score, 0, 565, WIDTH, "center")
+
+  if gameOver == true then
+    love.graphics.setColor(1, 1, 1)
+    love.graphics.setFont(bigFont)
+    love.graphics.printf("GAME OVER", 0, HEIGHT / 2 - 100, WIDTH, "center")
+    love.graphics.setFont(smallFont)
+    love.graphics.printf("press R to retry", 0, HEIGHT / 2 + 25, WIDTH, "center")
+
   end
 end
 
@@ -108,6 +147,22 @@ local function hitsWall(box)
 end
 
 function love.keypressed(key)
+  --reset
+  if key == "r" and gameOver == true then
+    player.x = 384
+    player.y = 284
+    player.hp = 3
+    player.hurtTimer = 0
+    player.dashing = false
+    player.dashCooldown = 0
+    player_bullet.active = false
+    gun.has_ammo = true
+    spawner.active = false
+    enemies = {}
+    gameOver = false
+  end
+
+  --dashing
   if key == "space" and not player.dashing and player.dashCooldown <=0 then
     play(sounds.dash)
     player.dashing = true
@@ -138,6 +193,14 @@ function love.mousepressed(x, y, button, istouch, presses)
 end
 
 function love.update(dt)
+  if gameOver == true then
+    return
+  end
+
+  if player.hurtTimer > 0 then
+      player.hurtTimer = player.hurtTimer - dt
+  end
+
 
   if player.dashCooldown > 0 then
     player.dashCooldown = player.dashCooldown - dt
@@ -205,9 +268,11 @@ function love.update(dt)
       gun.has_ammo = true
     end
 
+    --kill enemies
     for i, e in ipairs(enemies) do
       if math.abs(e.x - player_bullet.x) < 25 and math.abs(e.y - player_bullet.y) < 25 then
         table.remove(enemies, i)
+        score = score + 5
         break
       end
     end
@@ -239,6 +304,20 @@ function love.update(dt)
         if math.abs(e.x - other.x) < 20 and math.abs(e.y - other.y) < 20 then
           if e.x < other.x then e.x = e.x -1 else e.x = e.x + 1 end
           if e.y < other.y then e.y = e.y - 1 else e.y = e.y + 1 end
+        end
+      end
+    end
+
+    --enemy hits
+    if math.abs(e.x - player.x) < 20 and math.abs(e.y - player.y) < 20 then
+      if player.hurtTimer <= 0 and not player.dashing then
+        player.hp = player.hp - 1
+        player.hurtTimer = 1
+
+        --game over
+        if player.hp <= 0 then
+          gameOver = true
+          print("game over")
         end
       end
     end

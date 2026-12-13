@@ -7,6 +7,7 @@ A top-down shooter, but you have to reuse the same bullet!
 Controls -
 WASD to move
 LMB to shoot
+SPACE to dash
 
 **[Play it on Cupid](https://cupid.hackclub.com/play/wcefhn745y)**
 
