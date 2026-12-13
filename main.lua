@@ -6,6 +6,7 @@ local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 200, dx = 0, dy = 
 --local cover = { x= 0, y = 0, w = 800, h = 600}
 local spawner = { x = 0, y = 0, w = 32, h = 32, timer = 0, active = false}
 local enemies = {}
+local enemy_bullets = {}
 
 local walls = {
   { x = 0, y = 0, w = WIDTH, h = 40 },
@@ -48,6 +49,7 @@ end
 
 function love.load()
   love.graphics.setDefaultFilter("nearest", "nearest")
+  math.randomseed(os.time())
 
   --text
   smallFont = love.graphics.newFont(20)
@@ -56,13 +58,19 @@ function love.load()
   -- images
   images.player = cupid.sprite("sprites/player.png")
   images.player_gun = love.graphics.newImage("sprites/gun.png")
+
+  --bullets
   images.player_bullet = love.graphics.newImage("sprites/player_bullet.png")
+  images.enemy_bullet = love.graphics.newImage("sprites/enemy_bullet.png")
+
   --images.cover = love.graphics.newImage("sprites/thumbnail.png")
+
   images.spawner = love.graphics.newImage("sprites/spawner.png")
   --enemy sprites
   images.enemy = cupid.sprite("sprites/enemy.png")
   images.fast_enemy = cupid.sprite("sprites/fast_enemy.png")
   images.buff_enemy = cupid.sprite("sprites/buff_enemy.png")
+  images.shooter_enemy = cupid.sprite("sprites/shooter_enemy.png")
 
   images.heart = love.graphics.newImage("sprites/heart.png")
 
@@ -120,10 +128,15 @@ function love.draw()
     drawSprite(images.player_bullet, player_bullet)
   end
 
+  love.graphics.setColor(1, 1, 1)
+  for _, b in ipairs(enemy_bullets) do
+    drawSprite(images.enemy_bullet, b)
+  end
+
   --hearts
   love.graphics.setColor(1, 1, 1)
   for i = 1, player.hp do
-    love.graphics.draw(images.heart, 10 + (i - 1) * 70, 10, 0, 1.5, 1.5)
+    love.graphics.draw(images.heart, 10 + (i - 1) * 60, 10, 0, 1.5, 1.5)
   end
 
   --hurt flash
@@ -171,6 +184,8 @@ function love.keypressed(key)
     gun.has_ammo = true
     spawner.active = false
     enemies = {}
+    enemy_bullets = {}
+    score = 0
     gameOver = false
   end
 
@@ -307,13 +322,15 @@ function love.update(dt)
   else
     spawner.timer = spawner.timer - dt
     if spawner.timer <= 0 then
-      local pick = math.random(1, 3)
+      local pick = math.random(1, 4)
       if pick == 1 then
-       table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 50, hp = 2, hitTimer = 0, points = 10, moving = true, sprite = images.enemy})
+       table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 70, hp = 2, hitTimer = 0, points = 10, moving = true, sprite = images.enemy})
       elseif pick == 2 then
-        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 100, hp = 1, hitTimer = 0, points = 5, moving = true, sprite = images.fast_enemy})
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 140, hp = 1, hitTimer = 0, points = 5, moving = true, sprite = images.fast_enemy})
+      elseif pick == 3 then
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 3, hitTimer = 0, points = 15, moving = true, sprite = images.buff_enemy})
       else
-        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 25, hp = 3, hitTimer = 0, points = 15, moving = true, sprite = images.buff_enemy})
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 1, hitTimer = 0, points = 10, shootTimer = 2, moving = true, sprite = images.shooter_enemy})
       end
       spawner.active = false
     end
@@ -326,6 +343,22 @@ function love.update(dt)
 
     if e.hitTimer > 0 then
       e.hitTimer = e.hitTimer - dt
+    end
+
+    if e.shootTimer then
+      e.shootTimer = e.shootTimer - dt
+      if e.shootTimer <= 0 then
+        e.shootTimer = 2.5
+        local bulletAngle = math.atan2(player.y - e.y, player.x - e.x)
+        table.insert(enemy_bullets, {
+          x = e.x + 8,
+          y = e.y + 8,
+          w = 22,
+          h = 22,
+          dx = math.cos(bulletAngle) * 180,
+          dy = math.sin(bulletAngle) * 180,
+        })
+      end
     end
 
     --stop grouping
@@ -354,4 +387,26 @@ function love.update(dt)
     end
   end
 
+  --enemy bullets
+  for i, b in ipairs(enemy_bullets) do
+    b.x = b.x + b.dx * dt
+    b.y = b.y + b.dy * dt
+
+    if hitsWall(b) then
+      table.remove(enemy_bullets, i)
+      break
+    end
+
+    if math.abs(b.x - player.x) < 20 and math.abs(b.y - player.y) < 20 then
+      if player.hurtTimer <= 0 and not player.dashing then
+        player.hp = player.hp - 1
+        player.hurtTimer = 1
+        if player.hp <= 0 then
+          gameOver = true
+        end
+      end
+      table.remove(enemy_bullets, i)
+      break
+    end
+  end
 end
