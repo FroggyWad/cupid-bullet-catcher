@@ -1,6 +1,6 @@
 local cupid = require("cupid")
 local WIDTH, HEIGHT = 800, 600
-local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false, dashing = false, dashSpeed = 500, dashTimer = 0, dashCooldown = 0, dashDy = 0, dashDy = 0, hp = 3, hurtTimer = 0}
+local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false, dashing = false, dashSpeed = 600, dashTimer = 0, dashCooldown = 0, dashDy = 0, dashDy = 0, hp = 3, hurtTimer = 0}
 local gun = { x = 0, y = 0, w = 32, h = 32, angle = 0, has_ammo = true}
 local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 200, dx = 0, dy = 0, active = false,}
 --local cover = { x= 0, y = 0, w = 800, h = 600}
@@ -61,6 +61,8 @@ function love.load()
   images.spawner = love.graphics.newImage("sprites/spawner.png")
   --enemy sprites
   images.enemy = cupid.sprite("sprites/enemy.png")
+  images.fast_enemy = cupid.sprite("sprites/fast_enemy.png")
+  images.buff_enemy = cupid.sprite("sprites/buff_enemy.png")
 
   images.heart = love.graphics.newImage("sprites/heart.png")
 
@@ -68,6 +70,8 @@ function love.load()
   sounds.shoot = love.audio.newSource("sfx/shoot.wav", "static")
   sounds.bounce = love.audio.newSource("sfx/bounce.wav", "static")
   sounds.dash = love.audio.newSource("sfx/dash.wav", "static")
+  sounds.hurt = love.audio.newSource("sfx/hurt.wav", "static")
+  sounds.enemy_killed = love.audio.newSource("sfx/enemy_killed.wav", "static")
 
   --muscic
   music = love.audio.newSource("music/game_music.wav", "stream")
@@ -101,8 +105,16 @@ function love.draw()
 
   --enemies
   for _, e in ipairs(enemies) do
-    drawAnimated(images.enemy, e)
+    if e.hitTimer > 0 then
+      love.graphics.setColor(1, 0.3, 0.3)
+    else
+      love.graphics.setColor(1, 1, 1)
+    end
+
+    drawAnimated(e.sprite, e)
   end
+  love.graphics.setColor(1, 1, 1)
+
   if player_bullet.active == true then -- thats cool :) more unique than {} or :
     love.graphics.setColor(1, 1, 1)
     drawSprite(images.player_bullet, player_bullet)
@@ -271,9 +283,16 @@ function love.update(dt)
     --kill enemies
     for i, e in ipairs(enemies) do
       if math.abs(e.x - player_bullet.x) < 25 and math.abs(e.y - player_bullet.y) < 25 then
-        table.remove(enemies, i)
-        score = score + 5
-        break
+         if e.hitTimer <= 0  then
+          e.hp = e.hp - 1
+          e.hitTimer = 0.2
+          play(sounds.enemy_killed)
+            if e.hp <= 0 then
+              table.remove(enemies, i)
+              score = score + e.points
+            end
+            break
+        end
       end
     end
 
@@ -288,7 +307,14 @@ function love.update(dt)
   else
     spawner.timer = spawner.timer - dt
     if spawner.timer <= 0 then
-      table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 50, moving = true})
+      local pick = math.random(1, 3)
+      if pick == 1 then
+       table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 50, hp = 2, hitTimer = 0, points = 10, moving = true, sprite = images.enemy})
+      elseif pick == 2 then
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 100, hp = 1, hitTimer = 0, points = 5, moving = true, sprite = images.fast_enemy})
+      else
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 25, hp = 3, hitTimer = 0, points = 15, moving = true, sprite = images.buff_enemy})
+      end
       spawner.active = false
     end
   end
@@ -297,6 +323,10 @@ function love.update(dt)
     local angle = math.atan2(player.y - e.y, player.x - e.x)
     e.x = e.x + math.cos(angle) * e.speed * dt
     e.y = e.y + math.sin(angle) * e.speed * dt
+
+    if e.hitTimer > 0 then
+      e.hitTimer = e.hitTimer - dt
+    end
 
     --stop grouping
     for _, other in ipairs(enemies) do
@@ -313,6 +343,7 @@ function love.update(dt)
       if player.hurtTimer <= 0 and not player.dashing then
         player.hp = player.hp - 1
         player.hurtTimer = 1
+        play(sounds.hurt)
 
         --game over
         if player.hp <= 0 then
