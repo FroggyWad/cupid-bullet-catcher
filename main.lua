@@ -92,6 +92,7 @@ function love.load()
   sounds.hurt = love.audio.newSource("sfx/hurt.wav", "static")
   sounds.enemy_killed = love.audio.newSource("sfx/enemy_killed.wav", "static")
   sounds.start_game = love.audio.newSource("sfx/start_game.wav", "static")
+  sounds.coin_pickup = love.audio.newSource("sfx/coin_pickup.wav", "static")
 
   --muscic
   music = love.audio.newSource("music/game_music.wav", "stream")
@@ -220,7 +221,8 @@ function love.keypressed(key)
     spawner.active = false
     enemies = {}
     enemy_bullets = {}
-    score = 0
+    coins = 0
+    coins_list = {}
     gameOver = false
   end
 
@@ -356,7 +358,7 @@ function love.update(dt)
                 table.insert(enemies, { x = e.x + 12, y = e.y, w = 32, h = 32, speed = 90, hp = 1, hitTimer = 0.25, coins = 1, static = true, sprite = images.splitter_small})
               end
                 for c = 1, e.coins do
-                  table.insert(coins_list, { x = e.x + math.random(-5, 5), y = e.y + math.random(-5, 5), w = 12, h = 12})
+                  table.insert(coins_list, { x = e.x + math.random(-10, 10), y = e.y + math.random(-10, 10), w = 12, h = 12})
                 end
               table.remove(enemies, i)
             end
@@ -529,6 +531,7 @@ function love.update(dt)
 
     if math.abs(c.x - player.x) < 20 and math.abs(c.y - player.y) < 20 then
       coins = coins + 1
+      play(sounds.coin_pickup)
       table.remove(coins_list, i)
       break
     end
