@@ -7,6 +7,7 @@ local player_bullet = { x = 0, y = 0, w = 22, h = 22, speed = 200, dx = 0, dy = 
 local spawner = { x = 0, y = 0, w = 32, h = 32, timer = 0, active = false}
 local enemies = {}
 local enemy_bullets = {}
+local coins_list = {}
 
 local walls = {
   { x = 0, y = 0, w = WIDTH, h = 40 },
@@ -20,7 +21,7 @@ local muscic = {}
 local time = 0
 local menu = true
 local gameOver = false
-local score = 0
+local coins = 0
 local shake = 0
 
 --scale image
@@ -79,6 +80,7 @@ function love.load()
   images.pulse_beam = love.graphics.newImage("sprites/pulse_beam.png")
 
   images.heart = love.graphics.newImage("sprites/heart.png")
+  images.coins = love.graphics.newImage("sprites/coin.png")
 
   --menu
   images.menu = love.graphics.newImage("sprites/menu.png")
@@ -125,6 +127,11 @@ function love.draw()
   love.graphics.setColor(0.25, 0.2, 0.35)
   for _, wall in ipairs(walls) do
     love.graphics.rectangle("fill", wall.x, wall.y, wall.w, wall.h)
+  end
+
+  love.graphics.setColor(1, 1, 1)
+  for _, c in ipairs(coins_list) do
+    drawSprite(images.coins, c)
   end
 
   --player art
@@ -175,7 +182,7 @@ function love.draw()
   --score
   love.graphics.setColor(1, 1, 1)
   love.graphics.setFont(smallFont)
-  love.graphics.printf("Score: " .. score, 0, 565, WIDTH, "center")
+  love.graphics.printf("Coins: " .. coins, 0, 565, WIDTH, "center")
 
   if gameOver == true then
     love.graphics.setColor(1, 1, 1)
@@ -345,11 +352,13 @@ function love.update(dt)
           play(sounds.enemy_killed)
             if e.hp <= 0 then
               if e.split == true then
-                table.insert(enemies, { x = e.x - 12, y = e.y, w = 32, h = 32, speed = 90, hp = 1, hitTimer = 0.25, points = 5, static = true, sprite = images.splitter_small})
-                table.insert(enemies, { x = e.x + 12, y = e.y, w = 32, h = 32, speed = 90, hp = 1, hitTimer = 0.25, points = 5, static = true, sprite = images.splitter_small})
+                table.insert(enemies, { x = e.x - 12, y = e.y, w = 32, h = 32, speed = 90, hp = 1, hitTimer = 0.25, coins = 1, static = true, sprite = images.splitter_small})
+                table.insert(enemies, { x = e.x + 12, y = e.y, w = 32, h = 32, speed = 90, hp = 1, hitTimer = 0.25, coins = 1, static = true, sprite = images.splitter_small})
               end
+                for c = 1, e.coins do
+                  table.insert(coins_list, { x = e.x + math.random(-5, 5), y = e.y + math.random(-5, 5), w = 12, h = 12})
+                end
               table.remove(enemies, i)
-              score = score + e.points
             end
             break
         end
@@ -369,22 +378,22 @@ function love.update(dt)
     if spawner.timer <= 0 then
       local pick = math.random(1, 7)
       if pick == 1 then
-       table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 70, hp = 2, hitTimer = 0, points = 10, moving = true, sprite = images.enemy})
+       table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 70, hp = 2, hitTimer = 0, coins = 2, moving = true, sprite = images.enemy})
       elseif pick == 2 then
-        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 140, hp = 1, hitTimer = 0, points = 5, moving = true, sprite = images.fast_enemy})
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 140, hp = 1, hitTimer = 0, coins = 1, moving = true, sprite = images.fast_enemy})
       elseif pick == 3 then
-        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 3, hitTimer = 0, points = 15, moving = true, sprite = images.buff_enemy})
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 3, hitTimer = 0, coins = 3, moving = true, sprite = images.buff_enemy})
       elseif pick == 4 then
-        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 1, hitTimer = 0, points = 10, shootTimer = 2, moving = true, sprite = images.shooter_enemy})
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 1, hitTimer = 0, coins = 2, shootTimer = 2, moving = true, sprite = images.shooter_enemy})
       elseif pick == 5 then
-        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 1, hitTimer = 0, points = 10, split = true, static = true, sprite = images.splitter_big})
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 1, hitTimer = 0, coins = 2, split = true, static = true, sprite = images.splitter_big})
       elseif pick == 6 then
-        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 500, hp = 2, hitTimer = 0, points = 15, dasher = true, dashing = false, dashTimer = 0, dashCooldown = 1, dashDx = 0, dashDy = 0, static = true, sprite = images.dasher})
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 500, hp = 2, hitTimer = 0, coins = 2, dasher = true, dashing = false, dashTimer = 0, dashCooldown = 1, dashDx = 0, dashDy = 0, static = true, sprite = images.dasher})
       else
-        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 0, hp = 2, hitTimer = 0, points = 15, pulseTimer = 1.0, fired = false, static = true, sprite = images.pulse_beam})
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 0, hp = 2, hitTimer = 0, coins = 3, pulseTimer = 1.0, fired = false, static = true, sprite = images.pulse_beam})
       end
       spawner.active = false
-    endaa
+    end
   end
 
   for _, e in ipairs(enemies) do
@@ -504,6 +513,23 @@ function love.update(dt)
         end
       end
       table.remove(enemy_bullets, i)
+      break
+    end
+  end
+
+  --pick up coins
+  for i, c in ipairs(coins_list) do
+    --moves coins
+    if math.abs(c.x - player.x) < 60 and math.abs(c.y - player.y) < 60 then
+      local angle = math.atan2(player.y - c.y, player.x - c.x)
+      c.x = c.x + math.cos(angle) * 250 * dt
+      c.y = c.y + math.sin(angle) * 250 * dt
+    end
+
+
+    if math.abs(c.x - player.x) < 20 and math.abs(c.y - player.y) < 20 then
+      coins = coins + 1
+      table.remove(coins_list, i)
       break
     end
   end
