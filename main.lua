@@ -73,6 +73,10 @@ function love.load()
   images.fast_enemy = cupid.sprite("sprites/fast_enemy.png")
   images.buff_enemy = cupid.sprite("sprites/buff_enemy.png")
   images.shooter_enemy = cupid.sprite("sprites/shooter_enemy.png")
+  images.splitter_big = love.graphics.newImage("sprites/splitter_big.png")
+  images.splitter_small = love.graphics.newImage("sprites/splitter_small.png")
+  images.dasher = love.graphics.newImage("sprites/dasher.png")
+  images.pulse_beam = love.graphics.newImage("sprites/pulse_beam.png")
 
   images.heart = love.graphics.newImage("sprites/heart.png")
 
@@ -137,7 +141,12 @@ function love.draw()
       love.graphics.setColor(1, 1, 1)
     end
 
-    drawAnimated(e.sprite, e)
+    if e.static == true then
+      e.angle = math.sin(time * 10) * 0.1
+      drawSprite(e.sprite, e)
+    else
+      drawAnimated(e.sprite, e)
+    end
   end
   love.graphics.setColor(1, 1, 1)
 
@@ -335,6 +344,10 @@ function love.update(dt)
           e.hitTimer = 0.2
           play(sounds.enemy_killed)
             if e.hp <= 0 then
+              if e.split == true then
+                table.insert(enemies, { x = e.x - 12, y = e.y, w = 32, h = 32, speed = 90, hp = 1, hitTimer = 0.25, points = 5, static = true, sprite = images.splitter_small})
+                table.insert(enemies, { x = e.x + 12, y = e.y, w = 32, h = 32, speed = 90, hp = 1, hitTimer = 0.25, points = 5, static = true, sprite = images.splitter_small})
+              end
               table.remove(enemies, i)
               score = score + e.points
             end
@@ -354,24 +367,72 @@ function love.update(dt)
   else
     spawner.timer = spawner.timer - dt
     if spawner.timer <= 0 then
-      local pick = math.random(1, 4)
+      local pick = math.random(1, 7)
       if pick == 1 then
        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 70, hp = 2, hitTimer = 0, points = 10, moving = true, sprite = images.enemy})
       elseif pick == 2 then
         table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 140, hp = 1, hitTimer = 0, points = 5, moving = true, sprite = images.fast_enemy})
       elseif pick == 3 then
         table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 3, hitTimer = 0, points = 15, moving = true, sprite = images.buff_enemy})
-      else
+      elseif pick == 4 then
         table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 1, hitTimer = 0, points = 10, shootTimer = 2, moving = true, sprite = images.shooter_enemy})
+      elseif pick == 5 then
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 35, hp = 1, hitTimer = 0, points = 10, split = true, static = true, sprite = images.splitter_big})
+      elseif pick == 6 then
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 500, hp = 2, hitTimer = 0, points = 15, dasher = true, dashing = false, dashTimer = 0, dashCooldown = 1, dashDx = 0, dashDy = 0, static = true, sprite = images.dasher})
+      else
+        table.insert(enemies, { x = spawner.x, y = spawner.y, w = 32, h = 32, speed = 0, hp = 2, hitTimer = 0, points = 15, pulseTimer = 1.0, fired = false, static = true, sprite = images.pulse_beam})
       end
       spawner.active = false
-    end
+    endaa
   end
 
   for _, e in ipairs(enemies) do
-    local angle = math.atan2(player.y - e.y, player.x - e.x)
-    e.x = e.x + math.cos(angle) * e.speed * dt
-    e.y = e.y + math.sin(angle) * e.speed * dt
+
+    --pulse beam
+    if e.pulseTimer then
+      e.pulseTimer = e.pulseTimer - dt
+
+      if e.pulseTimer <= 0.5 and e.fired == false then
+        e.fired = true
+        for j = 1, 8 do
+          local ringAngle = (j / 8) * math.pi * 2
+          table.insert(enemy_bullets, { x = e.x + 8, y = e.y + 8, w = 22, h = 22, dx = math.cos(ringAngle) * 160, dy = math.sin(ringAngle) * 160 })
+        end
+      end
+
+      if e.pulseTimer <= 0 then
+        table.remove(enemies, i)
+        break
+      end
+    end
+
+    --dasher
+    if e.dasher == true then
+      if e.dashCooldown > 0 then
+        e.dashCooldown = e.dashCooldown - dt
+      end
+
+    if e.dashing == true then
+      e.x = e.x + e.dashDx * dt
+      e.y = e.y + e.dashDy * dt
+      e.dashTimer = e.dashTimer - dt
+      if e.dashTimer <= 0 then
+        e.dashing = false
+      end
+    elseif e.dashCooldown <= 0 then
+      local angle = math.atan2(player.y - e.y, player.x - e.x)
+      e.dashing = true
+      e.dashTimer = 0.2
+      e.dashCooldown = 1.0
+      e.dashDx = math.cos(angle) * e.speed
+      e.dashDy = math.sin(angle) * e.speed
+    end
+    else
+      local angle = math.atan2(player.y - e.y, player.x - e.x)
+      e.x = e.x + math.cos(angle) * e.speed * dt
+      e.y = e.y + math.sin(angle) * e.speed * dt
+    end
 
     if e.hitTimer > 0 then
       e.hitTimer = e.hitTimer - dt
