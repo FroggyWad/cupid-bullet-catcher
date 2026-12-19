@@ -1,4 +1,5 @@
 local cupid = require("cupid")
+local boss = require("boss")
 local WIDTH, HEIGHT = 800, 600
 local player = { x = 384, y = 284, w = 32, h = 32, speed = 150, moving = false, dashing = false, dashSpeed = 600, dashTimer = 0, dashCooldown = 0, dashDy = 0, dashDy = 0, hp = 3, hurtTimer = 0}
 local gun = { x = 0, y = 0, w = 32, h = 32, angle = 0, ammo = 1, maxAmmo = 1}
@@ -126,6 +127,7 @@ end
 
 
 function love.load()
+  boss.load()
   love.graphics.setDefaultFilter("nearest", "nearest")
   math.randomseed(os.time())
 
@@ -302,6 +304,8 @@ function love.draw()
     drawSprite(images.coins, c)
   end
 
+  boss.draw()
+
   --player art
   love.graphics.setColor(1, 1, 1)
   drawAnimated(images.player, player)
@@ -354,7 +358,12 @@ function love.draw()
   love.graphics.setFont(smallFont)
   drawOutlinedText("wave " .. wave, 0, 15, WIDTH, "center")
   love.graphics.setFont(medFont)
-  drawOutlinedText(math.ceil(waveTimer), 0, 30, WIDTH, "center")
+
+  if wave == 10 then
+    drawOutlinedText("Defeat the BOSS", 0, 30, WIDTH, "center")
+  else
+    drawOutlinedText(math.ceil(waveTimer), 0, 30, WIDTH, "center")
+  end
 
   --hurt flash
   if player.hurtTimer > 0.8 then
@@ -411,6 +420,7 @@ function love.keypressed(key)
     gameOver = false
     shop = false
 
+    boss.reset()
     roundPower = "none"
     superShotReady = false
     shockwave_bullets = {}
@@ -419,6 +429,7 @@ function love.keypressed(key)
     ammoCost = 4
     sizeCost = 4
     magnetCost = 4
+
   end
 
 
@@ -443,6 +454,7 @@ function love.keypressed(key)
     gameOver = false
     shop = false
 
+    boss.reset()
     roundPower = "none"
     superShotReady = false
     shockwave_bullets = {}
@@ -451,6 +463,7 @@ function love.keypressed(key)
     ammoCost = 4
     sizeCost = 4
     magnetCost = 4
+
   end
 
   --dashing
@@ -551,29 +564,44 @@ function love.update(dt)
     return
   end
 
-  waveTimer = waveTimer - dt
-  if waveTimer <= 0 then
-    if wave < 10 then
-      wave = wave + 1
-      waveTimer = 15 + (wave * 5)
-      enemies = {}
-      enemy_bullets = {}
-      spawner.active = false
-
-      player.x = 384
-      player.y = 284
-      player.hp = 3
-      player_bullets = {}
-      gun.ammo = 1
-
-      --open the shop
-      rollPowerChoices()
-      shopStep = 1
-      shop = true
-    else
+  if wave == 10 then
+    if boss.active == false then
       win = true
     end
+  else
+    waveTimer = waveTimer - dt
+    if waveTimer <= 0 then
+      if wave < 10 then
+        wave = wave + 1
+        waveTimer = 15 + (wave * 5)
+        enemies = {}
+        enemy_bullets = {}
+        lasers = {}
+        spawner.active = false
+        superShotReady = false
+
+        player.x = 384
+        player.y = 284
+        player.hp = 3
+        player_bullets = {}
+        gun.ammo = 1
+
+        if wave == 10 then
+          boss.spawn()
+        else
+          boss.reset()
+        end
+
+        --open the shop
+        rollPowerChoices()
+        shopStep = 1
+        shop = true
+      else
+        win = true
+      end
+    end
   end
+
 
   if player.hurtTimer > 0 then
       player.hurtTimer = player.hurtTimer - dt
@@ -731,6 +759,10 @@ function love.update(dt)
       end
     end
 
+    if boss.active and math.abs((boss.x + 50) - (b.x + b.w / 2)) < (50 + b.w / 2) and math.abs((boss.y + 50) - (b.y + b.h / 2)) < (50 + b.h / 2) then
+      shake = boss.damage(b.damage or 1, sounds, shake)
+    end
+
   end
 
   --shockwave bullets
@@ -763,37 +795,42 @@ function love.update(dt)
           end
         end
       end
+
+      if Boss.active and math.abs((Boss.x + 50) - (sb.x + sb.w / 2)) < 61 and math.abs((Boss.y + 50) - (sb.y + sb.h / 2)) < 61 then
+        shake = Boss.damage(1, sounds, shake)
+      end
+
     end
   end
 
-
   --spawner
-  if spawner.active == false then
-    spawner.x = math.random(60, 700)
-    spawner.y  = math.random(60, 500)
-    spawner.timer = math.max(0.3, 1.6 - (wave * 0.15))
-    spawner.active = true
-  else
-    spawner.timer = spawner.timer - dt
-    if spawner.timer <= 0 then
-      local pick = 1
-      if wave == 1 then
-        pick = 1
-      elseif wave == 2 then
-        pick = math.random(1, 2)
-      elseif wave == 3 then
-        pick = math.random(2, 3)
-      elseif wave == 4 then
-        pick = math.random(1, 4)
-      elseif wave == 5 then
-        pick = math.random(1, 5)
-      elseif wave == 6 then
-        pick = math.random(4, 6)
-      elseif wave == 7 then
-        pick = math.random(3, 7)
-      else
-        pick = math.random(1, 7)
-      end
+  if wave < 10 then
+    if spawner.active == false then
+      spawner.x = math.random(60, 700)
+      spawner.y = math.random(60, 500)
+      spawner.timer = math.max(0.3, 1.6 - (wave * 0.15))
+      spawner.active = true
+    else
+      spawner.timer = spawner.timer - dt
+      if spawner.timer <= 0 then
+        local pick = 1
+        if wave == 1 then
+          pick = 1
+        elseif wave == 2 then
+          pick = math.random(1, 2)
+        elseif wave == 3 then
+          pick = math.random(2, 3)
+        elseif wave == 4 then
+          pick = math.random(1, 4)
+        elseif wave == 5 then
+          pick = math.random(1, 5)
+        elseif wave == 6 then
+          pick = math.random(4, 6)
+        elseif wave == 7 then
+          pick = math.random(3, 7)
+        else
+          pick = math.random(1, 7)
+        end
 
 
       --enemies
@@ -815,6 +852,7 @@ function love.update(dt)
       spawner.active = false
     end
   end
+end
 
   for _, e in ipairs(enemies) do
 
@@ -910,6 +948,19 @@ function love.update(dt)
       end
     end
   end
+
+  boss.update(dt, player, enemy_bullets, hitsWall, function()
+      if player.hurtTimer <= 0 and not player.dashing then
+        shake = 0.15
+        player.hp = player.hp - 1
+        player.hurtTimer = 1
+        play(sounds.hurt)
+        if player.hp <= 0 then
+          gameOver = true
+          shake = 0
+        end
+      end
+    end)
 
   --enemy bullets
   for i, b in ipairs(enemy_bullets) do
